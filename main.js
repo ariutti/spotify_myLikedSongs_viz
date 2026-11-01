@@ -1,6 +1,17 @@
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["main.js"] = "20261017c";
 // for debugging purposes
 let NUM_PARTICLE_TO_BE_CONSIDERED = 300;
 //let PARTICLE_SUBSET;
+
+// DATASET *********************************************************************
+// If not empty, this JSON file is loaded automatically when the page opens
+// (it must be reachable through your local web server). Leave it empty ("")
+// to always start from the "drop a JSON file here" screen.
+// In any case you can load another file with drag-and-drop or the file chooser
+// (see datasetLoader.js).
+let DEFAULT_DATASET_URL = "./myDatasets/261017_out.json";
+let DATASET_READY = false; // true once a dataset has been loaded
+let SETUP_DONE = false;
 
 
 // don't touch here below ******************************************************
@@ -11,8 +22,6 @@ let LOAD_LOCAL_MP3 = false;
 let NUM_VALID_PREVIEWS = 0;
 //let ALL_SONGS_LOADED = true;
 let axis = [];
-let jsonDB;
-let JSON_LOADED = false;
 
 let COLOR_FROM;
 let COLOR_TO;
@@ -26,35 +35,51 @@ let SAVED_SONGS_OBJECTS = [] // a place where we collect SavedSongs instances
 let SAVED_SONGS_TABLE
 let SAVE_SELECTION_BUTTON
 
-//let INFO_BOX
+let INFO_BOX
+let filterBox
 
 // PHYSICS STUFF ***************************************************************
 let EVERYTHING_ON_ITS_RIGHT_PLACE = false;
 
+let grid;
 
-// PRELOAD /////////////////////////////////////////////////////////////////////
-function preload() {
-	//jsonDB = loadJSON("./myDatasets/20230424_LikedSongsDB.json", function() {
-  jsonDB = loadJSON("./myDatasets/20230403_LikedSongsDB.json", function() {
-    print("JSON data base loaded");
-    JSON_LOADED = true;
-  });
+class SpatialGrid {
+  constructor(w, h, cellSize, maxItems) {
+    this.cell = cellSize;
+    this.cols = Math.max(1, Math.ceil(w / cellSize));
+    this.rows = Math.max(1, Math.ceil(h / cellSize));
+    this.head = new Int32Array(this.cols * this.rows);
+    this.next = new Int32Array(maxItems);
+  }
+
+  clear() { this.head.fill(-1); }
+
+  // gli indici sono "clampati": una particella finita fuori dal canvas
+  // finisce nella cella di bordo e non viene mai persa
+  cellX(x) { return Math.min(this.cols - 1, Math.max(0, Math.floor(x / this.cell))); }
+  cellY(y) { return Math.min(this.rows - 1, Math.max(0, Math.floor(y / this.cell))); }
+
+  insert(i, x, y) {
+    const c = this.cellY(y) * this.cols + this.cellX(x);
+    this.next[i] = this.head[c];
+    this.head[c] = i;
+  }
 }
 
 
 
-
 // SETUP ///////////////////////////////////////////////////////////////////////
+// Everything which does not depend on the dataset is done here, once.
+// The dataset itself is handled by loadDataset().
 function setup() {
-	print( "setup")
-	// Found a way to place the cnavas in a specific position inside the HTML
-	// ref: https://stackoverflow.com/questions/67423267/how-to-use-div-appendchildcanvas-in-p5js
-	const canvas = createCanvas(1200, 800);
+  print( "setup")
+  // Found a way to place the cnavas in a specific position inside the HTML
+  // ref: https://stackoverflow.com/questions/67423267/how-to-use-div-appendchildcanvas-in-p5js
+  const canvas = createCanvas(1200, 800);
   canvas.parent("canvas_goes_here");
   canvas.style("display", "block");
 
-
-	//smooth()
+  //smooth()
 
   // some graphics stuff
   COLOR_FROM = color(81, 127, 255);
@@ -63,32 +88,73 @@ function setup() {
   // we have to take care of the AudioContext an make it work only if necessary
   getAudioContext().suspend();
 
-  while( !JSON_LOADED ) {
-    print("waiting for the JSON DB to be loaded;")
+  // font stuff
+  textSize(24);
+  textAlign(CENTER, CENTER);
+
+  // INFO BOX stuff
+  INFO_BOX = document.getElementById("song_info_box");
+  INFO_BOX.setAttribute("style", "display:none");
+
+  SAVED_SONGS_TABLE = document.getElementById("saved_songs_table");
+  SAVE_SELECTION_BUTTON = document.getElementById("save_selection_button");
+  SAVE_SELECTION_BUTTON.addEventListener("click", save_my_track_selection );
+  SAVE_SELECTION_BUTTON.disabled = true;
+
+  SETUP_DONE = true;
+
+  // a file may have been chosen / dropped while p5 was still starting up
+  flushPendingDataset();
+
+  // try to load the default dataset (if any). If it is not there, or if the
+  // user has already loaded a file in the meantime, nothing happens.
+  if( DEFAULT_DATASET_URL ) {
+    fetch( DEFAULT_DATASET_URL )
+      .then( response => response.ok ? response.text() : Promise.reject() )
+      .then( text => {
+        if( !DATASET_READY ) {
+          loadDatasetFromText( text, DEFAULT_DATASET_URL.split("/").pop() );
+        }
+      })
+      .catch( () => print("no default dataset found: waiting for a JSON file") );
   }
 
-  // convert json to array
-  let songList = Object.values(jsonDB);
+} // end of SETUP
+
+
+// DATASET /////////////////////////////////////////////////////////////////////
+// (Re)builds the whole visualization from a list of songs. It can be called
+// as many times as needed: whatever belongs to the previous dataset is
+// discarded first.
+function loadDataset( songList ) {
+
+  // 1. clean up everything related to the previous dataset
+  stopAllPlayback();
+  clearSavedSelection();
+  resetFilterControls();
+  INFO_BOX.setAttribute("style", "display:none");
+
+  DATASET_READY = false;
+  particles = [];
+  axis = [];
+  NUM_VALID_PREVIEWS = 0;
+  EVERYTHING_ON_ITS_RIGHT_PLACE = false;
+
   print( "There are ", songList.length, " songs inside the database");
 
-  // we also need to find some interesting value like
-  let min_x =  9999;
-  let max_x = -9999;
-  let range_x = 0;
-  let min_y =  9999;
-  let max_y = -9999;
-  let range_y = 0;
+  // 2. we need to find the min and max value of every feature we use
+  let min_x =  Infinity;
+  let max_x = -Infinity;
+  let min_y =  Infinity;
+  let max_y = -Infinity;
   // maybe later we should use also come other scale
   // with its min an max values. Like for the color, and the radius
-  let min_w =  9999;
-  let max_w = -9999;
-  let range_w = 0;
-  let min_z =  9999;
-  let max_z = -9999;
-  let range_z = 0;
+  let min_w =  Infinity;
+  let max_w = -Infinity;
+  let min_z =  Infinity;
+  let max_z = -Infinity;
 
   for(let i=0; i<songList.length;i++) {
-  //for(let i=0; i<NUM_PARTICLE_TO_BE_CONSIDERED;i++) {
     let tempo = songList[i]["tempo"];
     let danceability = songList[i]["danceability"];
     let energy = songList[i]["energy"];
@@ -113,10 +179,8 @@ function setup() {
   axis.push( new Axis("w_energy", min_w, max_w, 2, 10) );
   axis.push( new Axis("z_valence", min_z, max_z, 0.0, 1.0) );
 
-  // now its time to create all the particles
-
+  // 3. now its time to create all the particles
   for(let i=0; i<songList.length;i++) {
-  //for(let i=0; i<NUM_PARTICLE_TO_BE_CONSIDERED;i++) {
 
     // retrieve the song informations
     let id = songList[i]["id"]
@@ -125,23 +189,27 @@ function setup() {
     let energy = songList[i]["energy"];
     let valence = songList[i]["valence"];
 
-
     // now let's do some scaling and mapping
     let x = axis[0].getConverted( tempo );
     let y = axis[1].getConverted( danceability );
     let r = axis[2].getConverted( energy );
     let c = axis[3].getConverted( valence );
 
-
-
     particles.push( new Particle(id,
       x,y,r,c,
       songList[i]
     ));
-    if( songList[i]["preview_url"] != null ) {
+    if( songList[i]["isrc"] || songList[i]["preview_url"] != null ) {
       NUM_VALID_PREVIEWS ++;
     }
   }
+
+  // dopo aver creato tutte le particelle
+  let maxR = 0;
+  for (let i = 0; i < particles.length; i++) maxR = Math.max(maxR, particles[i].r);
+  grid = new SpatialGrid(width, height, maxR * 2.1, particles.length);
+
+
 
   print( "We have ", particles.length, " songs but with ", NUM_VALID_PREVIEWS," valid preview" );
 
@@ -149,9 +217,10 @@ function setup() {
   e.elt.textContent = particles.length ;
   e = select('#num_failed_previews');
   e.elt.textContent = particles.length-NUM_VALID_PREVIEWS;
-	e = select('#num_failed_previews_percentage');
+  e = select('#num_failed_previews_percentage');
   e.elt.textContent = Math.round( ((particles.length-NUM_VALID_PREVIEWS) * 100 ) / particles.length );
 
+  particleLookingForPlace = particles.length;
   loadingBar = new LoadingBar(
     width*0.5,
     height*0.5,
@@ -160,32 +229,76 @@ function setup() {
     particles.length
   );
 
-  // font stuff
-  textSize(24);
+  // FILTER BOX
+  filterBox = new FilterBox( 20, 400, 100, 100, axis[0], axis[1], axis[2], axis[3]);
+
+  DATASET_READY = true;
+}
+
+// stop the audio of every particle
+function stopAllPlayback() {
+  for(let i=0; i<particles.length; i++) {
+    if( particles[i].song ) {
+      particles[i].song.pause();
+      particles[i].song = null;
+    }
+  }
+}
+
+// empty the "selected songs" list (and its table in the page)
+function clearSavedSelection() {
+  for(let i=0; i<SAVED_SONGS_OBJECTS.length; i++) {
+    if( SAVED_SONGS_OBJECTS[i].song ) {
+      SAVED_SONGS_OBJECTS[i].song.pause();
+    }
+  }
+  SAVED_SONGS_OBJECTS = [];
+  SAVED_SONGS_JSON = [];
+  SAVED_SONGS_TABLE.innerHTML = "";
+  select('#num_saved_songs').elt.textContent = 0;
+  SAVE_SELECTION_BUTTON.disabled = true;
+}
+
+// put sliders and search bar back to their initial position
+function resetFilterControls() {
+  const mins = ["tempoMin", "danceMin", "energyMin", "valenceMin"];
+  const maxs = ["tempoMax", "danceMax", "energyMax", "valenceMax"];
+  mins.forEach( id => { document.getElementById(id).value = 0; } );
+  maxs.forEach( id => { document.getElementById(id).value = 100; } );
+  document.getElementById("searchBar").value = "";
+}
+
+// what we show in the canvas when there is no dataset
+function drawEmptyState() {
+  push();
+  drawingContext.setLineDash([10, 10]);
+  stroke(180);
+  strokeWeight(2);
+  noFill();
+  rect(20, 20, width-40, height-40, 16);
+  drawingContext.setLineDash([]);
+
+  noStroke();
+  fill(120);
   textAlign(CENTER, CENTER);
-
-  // INFO BOX stuff
-  //infoBox = new InfoBox(width*0.05, height*0.1, 200, 50);
-	INFO_BOX = document.getElementById("song_info_box");
-	INFO_BOX.setAttribute("style", "display:none");
-
-	// FILTER BOX
-	filterBox = new FilterBox( 20, 400, 100, 100, axis[0], axis[1], axis[2], axis[3]);
-
-
-	SAVED_SONGS_TABLE = document.getElementById("saved_songs_table");
-	SAVE_SELECTION_BUTTON = document.getElementById("save_selection_button");
-	SAVE_SELECTION_BUTTON.addEventListener("click", save_my_track_selection );
-	SAVE_SELECTION_BUTTON.disabled = true;
-
-
-} // end of SETUP
+  textSize(22);
+  text("Drop a .json dataset here", width*0.5, height*0.5 - 16);
+  textSize(14);
+  text("or choose one with the file selector above", width*0.5, height*0.5 + 16);
+  pop();
+}
 
 
 // DRAW ////////////////////////////////////////////////////////////////////////
 function draw() {
 
   background(255);
+
+  // nothing to draw until a dataset has been loaded
+  if( !DATASET_READY ) {
+    drawEmptyState();
+    return;
+  }
   // draw axis
   axis[0].displayHorizontal( 30.0, 1);
   axis[1].displayVertical( 30.0, 1);
@@ -193,10 +306,11 @@ function draw() {
   computeSeparation();
   loadingBar.setCounter( particles.length- particleLookingForPlace );
 
-
+  /*
   for(let i=0; i<particles.length; i++) {
     particles[i].display();
   }
+  */
 
 
   if( !EVERYTHING_ON_ITS_RIGHT_PLACE ) {
@@ -205,7 +319,6 @@ function draw() {
     fill(120, 200)
     rect(0,0,width, height);
     pop()
-
 
     loadingBar.display();
     return;
@@ -358,21 +471,21 @@ function search( _string ) {
 
 // PHYSICS FUNCTIONS ***********************************************************
 function computeSeparation() {
-  particleLookingForPlace = 0;
-
+  // ricostruisco la griglia: O(N)
+  grid.clear();
   for (let i = 0; i < particles.length; i++) {
-    // Path following and separation are worked on in this function
-    particles[i].separate( particles );
-    particles[i].applyFriction(0.5);
-    // Call the generic run method (update, borders, display, etc.)
-    particles[i].update();
-
-    if( !particles[i].getStatus() ) {
-      //println("particle ", v.getId(), " didn't find its position yet");
-      particleLookingForPlace ++;
-    }
-    //vehicles[i].borders();
+    grid.insert(i, particles[i].position.x, particles[i].position.y);
   }
+
+  particleLookingForPlace = 0;
+  for (let i = 0; i < particles.length; i++) {
+    particles[i].separate(i, particles, grid);   // <-- nuova firma
+    particles[i].applyFriction(0.5);
+    particles[i].update();
+    //particles[i].display(); // <-- this is a particularly heavy process
+    if (!particles[i].getStatus()) particleLookingForPlace++;
+  }
+  // ... il resto resta uguale
 
   if( !EVERYTHING_ON_ITS_RIGHT_PLACE) {
     //print("looking for a place: ", particleLookingForPlace);

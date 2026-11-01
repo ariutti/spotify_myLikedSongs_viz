@@ -9,10 +9,10 @@
 
 import json, subprocess, time
 
-JSON_SOURCE_FILENAME = "04_mySavedPlaylist.json"
+JSON_SOURCE_FILENAME = "05_mySavedPlaylist.json"
 
 try:
-	fp = open("../mySavedPlaylists/{}".format(JSON_SOURCE_FILENAME), "r")
+	fp = open("../../mySavedPlaylists/{}".format(JSON_SOURCE_FILENAME), "r")
 except:
 	print("failed to open the Json file")
 	exit()

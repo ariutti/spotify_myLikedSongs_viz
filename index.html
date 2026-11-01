@@ -2,60 +2,83 @@
 <html lang="">
 
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My loved song toolkit</title>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>My loved song toolkit</title>
 
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Sigmar&family=Source+Code+Pro:wght@300&display=swap" rel="stylesheet">
 	<link rel="stylesheet" href="style/main.css">
+	<style>
+		/* dataset loader */
+		#dataset_status.error { color: #c0392b; }
+		/* numeric values next to the filter sliders */
+		.slider-value { display: inline-block; min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+		body.dragging::after {
+			content: "Drop your .json dataset to load it";
+			position: fixed; top: 0; right: 0; bottom: 0; left: 0;
+			display: flex; align-items: center; justify-content: center;
+			background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 2rem;
+			z-index: 1000; pointer-events: none;
+		}
+	</style>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/addons/p5.sound.min.js" integrity="sha512-WzkwpdWEMAY/W8WvP9KS2/VI6zkgejR4/KTxTl4qHx0utqeyVE0JY+S1DlMuxDChC7x0oXtk/ESji6a0lP/Tdg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/p5.min.js"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/addons/p5.sound.min.js" integrity="sha512-WzkwpdWEMAY/W8WvP9KS2/VI6zkgejR4/KTxTl4qHx0utqeyVE0JY+S1DlMuxDChC7x0oXtk/ESji6a0lP/Tdg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <!--
-	<script src="libs/p5.min.js"></script>
-  <script src="libs/p5.sound.min.js"></script>
+	<script src="libs/p5.min.js?v=20261017b"></script>
+	<script src="libs/p5.sound.min.js?v=20261017b"></script>
 -->
 
-	<script src="savedSong.js"></script>
-	<script src="filterBox.js"></script>
-  <!-- <script src="infoBox.js"></script> -->
-  <script src="loadingBar.js"></script>
-  <script src="axis.js"></script>
-  <script src="particle.js"></script>
-  <script src="main.js"></script>
+	<!-- ?v=... forces the browser to reload a script after it has been changed: change the number when you edit a .js file -->
+	<script src="savedSong.js?v=20261017b"></script>
+	<script src="filterBox.js?v=20261017b"></script>
+	<!-- <script src="infoBox.js?v=20261017b"></script> -->
+	<script src="loadingBar.js?v=20261017b"></script>
+	<script src="axis.js?v=20261017b"></script>
+	<script src="particle.js?v=20261017b"></script>
+	<script src="datasetLoader.js?v=20261017b"></script>
+	<script src="main.js?v=20261017b"></script>
 
 </head>
 
 <body>
-  <main>
+	<main>
 
 
-    <h1>My Loved Song exploration toolkit</h1>
+		<h1>My Loved Song exploration toolkit</h1>
 		<p>Visualization below is a representation of your spotify <i>loved songs</i> according to songs <a href="https://developer.spotify.com/documentation/web-api/reference/get-audio-features">audio features</a> as intended by Spotify.</p>
 
 		<p>Every dot inside the graph represents a single song. Move your mouse over them to get an audio preview of the song. You can also click on a song in order to save it inside a list for later export. if you "center click" on a song, you will remove the song from the visualization.</p>
 
 		<ul>
-      <li> x axis represents <b>tempo</b> feature;</li>
-      <li> y axis represents <b>danceability</b> feature;</li>
-      <li> colour represents <b>valence</b> feature;</li>
-      <li> dimension represents <b>energy</b> feature;</li>
-    </ul>
+			<li> x axis represents <b>tempo</b> feature;</li>
+			<li> y axis represents <b>danceability</b> feature;</li>
+			<li> colour represents <b>valence</b> feature;</li>
+			<li> dimension represents <b>energy</b> feature;</li>
+		</ul>
 
-    <p>You are exploring a database of <b id="num_songs">0</b> songs but <b id="num_failed_previews">0</b> of them (<i id="num_failed_previews_percentage">0</i>%) don't have a valid <i>.mp3</i> preview (coloured in black).</p>
+		<div id="dataset_loader">
+			<h2>Dataset</h2>
+			<p>Load a <i>.json</i> file with your tracks: drag and drop it anywhere on this page, or choose it from your computer:
+				<input type="file" id="dataset_file" accept=".json,application/json">
+			</p>
+			<p id="dataset_status">No dataset loaded yet.</p>
+		</div>
+
+		<p>You are exploring a database of <b id="num_songs">0</b> songs but <b id="num_failed_previews">0</b> of them (<i id="num_failed_previews_percentage">0</i>%) don't have a valid <i>.mp3</i> preview (coloured in black).</p>
 
 
 <!--
-    <h2>Instructions</h2>
-    <ul>
-      <li> Click with the mouse before moving it over the particles in order for the audio to be initialized.</li>
-      <li> Move your mouse to explore the liked song database</li>
-      <li> Click mouse left button to save the song for later export</li>
-    </ul>
-    <p>Already visited songs will be less bright in their color</p>
+		<h2>Instructions</h2>
+		<ul>
+			<li> Click with the mouse before moving it over the particles in order for the audio to be initialized.</li>
+			<li> Move your mouse to explore the liked song database</li>
+			<li> Click mouse left button to save the song for later export</li>
+		</ul>
+		<p>Already visited songs will be less bright in their color</p>
 -->
 
 
@@ -66,35 +89,43 @@
 
 			<table>
 				<tr>
-					<td>tempo</td>
+					<td>tempo <small>(BPM)</small></td>
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="tempoMin"></td>
-			    <td>max</td>
+					<td><output id="tempoMinValue" class="slider-value">&ndash;</output></td>
+					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="tempoMax"></td>
+					<td><output id="tempoMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
 
 				<tr>
 					<td>danceabilty</td>
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="danceMin"></td>
+					<td><output id="danceMinValue" class="slider-value">&ndash;</output></td>
 					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="danceMax"></td>
+					<td><output id="danceMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
 
 				<tr>
 					<td>energy</td>
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="energyMin"></td>
+						<td><output id="energyMinValue" class="slider-value">&ndash;</output></td>
 					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="energyMax"></td>
+						<td><output id="energyMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
 
 				<tr>
 					<td>valence</td>
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="valenceMin"></td>
+						<td><output id="valenceMinValue" class="slider-value">&ndash;</output></td>
 					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="valenceMax"> </td>
+						<td><output id="valenceMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
 
 			</table>
@@ -125,7 +156,7 @@
 		</div>
 
 
-  </main>
+	</main>
 </body>
 
 </html>
