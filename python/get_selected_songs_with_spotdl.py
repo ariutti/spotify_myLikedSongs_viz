@@ -18,7 +18,8 @@ def main():
 	args = ap.parse_args()
 
 	try:
-		fp = open("../mySavedPlaylists/{}".format(args.json_in), "r")
+		print( args.json_in )
+		fp = open(args.json_in, "r", encoding="utf-8")
 	except:
 		print("failed to open the Json file")
 		exit()
@@ -35,7 +36,7 @@ def main():
 		subprocess.run(["spotdl", URL,
 			"--preload",
 			"--print-errors",
-			"--scan-for-songs",
+			#"--scan-for-songs",
 			"--overwrite", "skip",
 			"--output", f"{args.output_folder}"
 		])

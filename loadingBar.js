@@ -15,28 +15,22 @@ class LoadingBar {
   display() {
     push()
 
-    // draw filling percentage
+    // dark background, so the bar is readable on top of the particles
     noStroke()
-    fill(255)
-    rect( this.upperLeft.x, this.upperLeft.y, this.filled, this.size.y);
+    fill(40, 220)
+    rect( this.upperLeft.x, this.upperLeft.y, this.size.x, this.size.y, 4);
 
-    // draw poutline
-    stroke(255);
-    noFill();
-    rect( this.upperLeft.x, this.upperLeft.y, this.size.x, this.size.y);
+    // draw filling percentage
+    fill(90, 140, 255)
+    rect( this.upperLeft.x, this.upperLeft.y, this.filled, this.size.y, 4);
 
     // print some text
-    stroke(0);
-    strokeWeight(1);
+    fill(255)
     textSize(12);
     textAlign(CENTER, CENTER);
 
     let message = join( [this.counter, this.max], '/' )
-
-
     text( message, this.center.x, this.center.y);
-    //text( "porco dio", this.center.x, this.center.y);
-
 
     pop()
   }

@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["particle.js"] = "20261017c";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["particle.js"] = "20261221a";
 // PREVIEW LOOKUP (Deezer, via ISRC) /////////////////////////////////////////
 // Gli URL di preview di Deezer scadono, quindi li chiediamo al momento del
 // mouse over. Si usa JSONP (tag <script>) perche' l'API di Deezer non invia

@@ -1,14 +1,16 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["datasetLoader.js"] = "20261017c";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["datasetLoader.js"] = "20261221a";
 // DATASET LOADER //////////////////////////////////////////////////////////////
-// Lets the user load a JSON dataset by
+// Lets the user load a dataset (Exportify CSV, or JSON) by
 // + choosing it from the file system (<input type="file" id="dataset_file">);
 // + dragging and dropping it anywhere on the page.
 //
-// The JSON must be an array of tracks (the same format produced by the
-// csv_to_json.py script). Once the file has been parsed and validated, the
-// global function loadDataset( songList ) (see main.js) rebuilds the whole
-// visualization. If the file is not valid, the current dataset is left
-// untouched and an error message is shown.
+// The CSV is the file downloaded from exportify.net, with no conversion needed
+// (the export must include the audio features). A JSON array of tracks, the
+// format produced by the old csv_to_json.py script, is still accepted. Once the
+// file has been parsed and validated, the global function
+// loadDataset( songList ) (see main.js) rebuilds the whole visualization. If the
+// file is not valid, the current dataset is left untouched and an error message
+// is shown.
 
 const REQUIRED_NUMERIC_FIELDS = [ "tempo", "danceability", "energy", "valence" ];
 const MIN_SONGS = 2; // the axes need a non-zero data range to work
@@ -17,7 +19,7 @@ const MIN_SONGS = 2; // the axes need a non-zero data range to work
 // Change SCRIPT_BUILD here AND in the first line of every script below (and the
 // ?v= number in index.html) whenever you edit them: the page then tells you if
 // the browser is still running an old copy of one of them.
-const SCRIPT_BUILD = "20261017c";
+const SCRIPT_BUILD = "20261221a";
 const EXPECTED_SCRIPT_VERSIONS = {
   "main.js": SCRIPT_BUILD,
   "filterBox.js": SCRIPT_BUILD,
@@ -68,22 +70,115 @@ function normalizeSong( _song ) {
   return _song;
 }
 
-// Parses the text of a JSON file.
-// Returns { songs, invalid, duplicates } or { error }.
-function parseSongs( _text ) {
-  let raw;
-  try {
-    raw = JSON.parse( _text );
-  } catch( e ) {
-    return { error: "this is not a valid JSON file (" + e.message + ")." };
+// CSV (exportify.net) /////////////////////////////////////////////////////////
+// Splits a CSV text into rows of cells. Handles quoted cells, which may contain
+// commas, line breaks and doubled quotes ("").
+function parseCsvRows( _text ) {
+  const text = _text.replace( /^\uFEFF/, "" ); // Exportify files start with a BOM
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+
+  for( let i = 0; i < text.length; i++ ) {
+    const ch = text[i];
+    if( quoted ) {
+      if( ch !== '"' ) cell += ch;
+      else if( text[i+1] === '"' ) { cell += '"'; i++; }
+      else quoted = false;
+    } else if( ch === '"' ) {
+      quoted = true;
+    } else if( ch === "," ) {
+      row.push( cell ); cell = "";
+    } else if( ch === "\n" || ch === "\r" ) {
+      if( ch === "\r" && text[i+1] === "\n" ) i++;
+      row.push( cell ); cell = "";
+      rows.push( row ); row = [];
+    } else {
+      cell += ch;
+    }
+  }
+  if( cell !== "" || row.length ) { row.push( cell ); rows.push( row ); }
+
+  return rows.filter( r => r.length > 1 || r[0] !== "" ); // skip empty lines
+}
+
+// Exportify column name -> [ field used by the application, converter ]
+const toText   = v => v;
+const toNumber = v => v.trim() === "" ? null : Number( v );
+const toList   = separator => v => v.split( separator ).map( x => x.trim() ).filter( x => x );
+
+const CSV_COLUMNS = {
+  "Track URI":        [ "uri", toText ],
+  "ISRC":             [ "isrc", toText ],
+  "Track Name":       [ "name", toText ],
+  "Album Name":       [ "album", toText ],
+  "Artist Name(s)":   [ "artist", toList(";") ],
+  "Release Date":     [ "release_date", toText ],
+  "Duration (ms)":    [ "duration_ms", toNumber ],
+  "Popularity":       [ "popularity", toNumber ],
+  "Explicit":         [ "explicit", v => v.toLowerCase() === "true" ],
+  "Added By":         [ "added_by", toText ],
+  "Added At":         [ "added_at", toText ],
+  "Genres":           [ "genres", toList(",") ],
+  "Record Label":     [ "record_label", toText ],
+  "Danceability":     [ "danceability", toNumber ],
+  "Energy":           [ "energy", toNumber ],
+  "Key":              [ "key", toNumber ],
+  "Loudness":         [ "loudness", toNumber ],
+  "Mode":             [ "mode", toNumber ],
+  "Speechiness":      [ "speechiness", toNumber ],
+  "Acousticness":     [ "acousticness", toNumber ],
+  "Instrumentalness": [ "instrumentalness", toNumber ],
+  "Liveness":         [ "liveness", toNumber ],
+  "Valence":          [ "valence", toNumber ],
+  "Tempo":            [ "tempo", toNumber ],
+  "Time Signature":   [ "time_signature", toNumber ]
+};
+
+// Returns { list } (tracks, not yet validated) or { error }.
+function parseExportifyCsv( _text ) {
+  const rows = parseCsvRows( _text );
+  if( !rows.length ) return { error: "the file is empty." };
+
+  const header = rows[0].map( h => h.trim() );
+  const required = [ "Track URI", "Tempo", "Danceability", "Energy", "Valence" ];
+  const missing = required.filter( h => !header.includes( h ) );
+  if( missing.length ) {
+    return { error: "missing column(s): " + missing.join(", ")
+                    + ". Export from exportify.net including the audio features." };
   }
 
-  // the dataset is normally an array, but an object of tracks is accepted too
-  const list = Array.isArray( raw )
-    ? raw
-    : ( raw && typeof raw === "object" ? Object.values( raw ) : null );
-  if( !list ) {
-    return { error: "expected a list of tracks." };
+  const list = rows.slice(1).map( cells => {
+    const song = {};
+    header.forEach( ( column, i ) => {
+      const known = CSV_COLUMNS[column];
+      if( known ) song[known[0]] = known[1]( cells[i] || "" );
+    });
+    if( song.release_date ) song.release_year = Number( song.release_date.slice( 0, 4 ) );
+    return song;
+  });
+  return { list: list };
+}
+
+// Parses the text of a CSV or JSON file.
+// Returns { songs, invalid, duplicates } or { error }.
+function parseSongs( _text ) {
+  // JSON starts with "[" or "{", anything else is treated as CSV
+  let list;
+  if( /^\s*[\[{]/.test( _text ) ) {
+    let raw;
+    try {
+      raw = JSON.parse( _text );
+    } catch( e ) {
+      return { error: "this is not a valid JSON file (" + e.message + ")." };
+    }
+    // the dataset is normally an array, but an object of tracks is accepted too
+    list = Array.isArray( raw ) ? raw : Object.values( raw );
+  } else {
+    const result = parseExportifyCsv( _text );
+    if( result.error ) return result;
+    list = result.list;
   }
 
   const songs = [];
@@ -170,10 +265,8 @@ async function loadDatasetFromFile( _file ) {
     return;
   }
 
-  const looksLikeJson = _file.name.toLowerCase().endsWith(".json")
-                        || _file.type === "application/json";
-  if( !looksLikeJson ) {
-    setDatasetStatus( _file.name + ": this does not look like a .json file.", true );
+  if( !/\.(csv|json)$/i.test( _file.name ) ) {
+    setDatasetStatus( _file.name + ": this does not look like a .csv or .json file.", true );
     return;
   }
 

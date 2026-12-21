@@ -1,15 +1,15 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["main.js"] = "20261017c";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["main.js"] = "20261221a";
 // for debugging purposes
 let NUM_PARTICLE_TO_BE_CONSIDERED = 300;
 //let PARTICLE_SUBSET;
 
 // DATASET *********************************************************************
-// If not empty, this JSON file is loaded automatically when the page opens
+// If not empty, this CSV (or JSON) file is loaded automatically when the page opens
 // (it must be reachable through your local web server). Leave it empty ("")
-// to always start from the "drop a JSON file here" screen.
+// to always start from the "drop a file here" screen.
 // In any case you can load another file with drag-and-drop or the file chooser
 // (see datasetLoader.js).
-let DEFAULT_DATASET_URL = "./myDatasets/261017_out.json";
+let DEFAULT_DATASET_URL = "./myDatasets/Liked_Songs.csv";
 let DATASET_READY = false; // true once a dataset has been loaded
 let SETUP_DONE = false;
 
@@ -105,7 +105,7 @@ function setup() {
 
   // a file may have been chosen / dropped while p5 was still starting up
   flushPendingDataset();
-
+  /*
   // try to load the default dataset (if any). If it is not there, or if the
   // user has already loaded a file in the meantime, nothing happens.
   if( DEFAULT_DATASET_URL ) {
@@ -116,8 +116,9 @@ function setup() {
           loadDatasetFromText( text, DEFAULT_DATASET_URL.split("/").pop() );
         }
       })
-      .catch( () => print("no default dataset found: waiting for a JSON file") );
+      .catch( () => print("no default dataset found: waiting for a CSV file") );
   }
+  */
 
 } // end of SETUP
 
@@ -223,7 +224,7 @@ function loadDataset( songList ) {
   particleLookingForPlace = particles.length;
   loadingBar = new LoadingBar(
     width*0.5,
-    height*0.5,
+    height - 30,
     200,
     20,
     particles.length
@@ -282,7 +283,7 @@ function drawEmptyState() {
   fill(120);
   textAlign(CENTER, CENTER);
   textSize(22);
-  text("Drop a .json dataset here", width*0.5, height*0.5 - 16);
+  text("Drop your Exportify .csv here", width*0.5, height*0.5 - 16);
   textSize(14);
   text("or choose one with the file selector above", width*0.5, height*0.5 + 16);
   pop();
@@ -306,20 +307,12 @@ function draw() {
   computeSeparation();
   loadingBar.setCounter( particles.length- particleLookingForPlace );
 
-  /*
-  for(let i=0; i<particles.length; i++) {
-    particles[i].display();
-  }
-  */
-
-
+  // while the particles are still looking for their place we only draw them
+  // (no overlay on top), plus the loading bar in the lower part of the canvas
   if( !EVERYTHING_ON_ITS_RIGHT_PLACE ) {
-    push()
-    noStroke()
-    fill(120, 200)
-    rect(0,0,width, height);
-    pop()
-
+    for(let i=0; i<particles.length; i++) {
+      particles[i].display();
+    }
     loadingBar.display();
     return;
   }
@@ -482,7 +475,6 @@ function computeSeparation() {
     particles[i].separate(i, particles, grid);   // <-- nuova firma
     particles[i].applyFriction(0.5);
     particles[i].update();
-    //particles[i].display(); // <-- this is a particularly heavy process
     if (!particles[i].getStatus()) particleLookingForPlace++;
   }
   // ... il resto resta uguale

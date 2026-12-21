@@ -16,7 +16,7 @@
 		/* numeric values next to the filter sliders */
 		.slider-value { display: inline-block; min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
 		body.dragging::after {
-			content: "Drop your .json dataset to load it";
+			content: "Drop your Exportify .csv to load it";
 			position: fixed; top: 0; right: 0; bottom: 0; left: 0;
 			display: flex; align-items: center; justify-content: center;
 			background: rgba(0, 0, 0, 0.6); color: #fff; font-size: 2rem;
@@ -28,19 +28,19 @@
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/addons/p5.sound.min.js" integrity="sha512-WzkwpdWEMAY/W8WvP9KS2/VI6zkgejR4/KTxTl4qHx0utqeyVE0JY+S1DlMuxDChC7x0oXtk/ESji6a0lP/Tdg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <!--
-	<script src="libs/p5.min.js?v=20261017b"></script>
-	<script src="libs/p5.sound.min.js?v=20261017b"></script>
+	<script src="libs/p5.min.js?v=20261221a"></script>
+	<script src="libs/p5.sound.min.js?v=20261221a"></script>
 -->
 
 	<!-- ?v=... forces the browser to reload a script after it has been changed: change the number when you edit a .js file -->
-	<script src="savedSong.js?v=20261017b"></script>
-	<script src="filterBox.js?v=20261017b"></script>
-	<!-- <script src="infoBox.js?v=20261017b"></script> -->
-	<script src="loadingBar.js?v=20261017b"></script>
-	<script src="axis.js?v=20261017b"></script>
-	<script src="particle.js?v=20261017b"></script>
-	<script src="datasetLoader.js?v=20261017b"></script>
-	<script src="main.js?v=20261017b"></script>
+	<script src="savedSong.js?v=20261221a"></script>
+	<script src="filterBox.js?v=20261221a"></script>
+	<!-- <script src="infoBox.js?v=20261221a"></script> -->
+	<script src="loadingBar.js?v=20261221a"></script>
+	<script src="axis.js?v=20261221a"></script>
+	<script src="particle.js?v=20261221a"></script>
+	<script src="datasetLoader.js?v=20261221a"></script>
+	<script src="main.js?v=20261221a"></script>
 
 </head>
 
@@ -62,8 +62,8 @@
 
 		<div id="dataset_loader">
 			<h2>Dataset</h2>
-			<p>Load a <i>.json</i> file with your tracks: drag and drop it anywhere on this page, or choose it from your computer:
-				<input type="file" id="dataset_file" accept=".json,application/json">
+			<p>Load the <i>.csv</i> file downloaded from <a href="https://exportify.net">exportify.net</a> (<i>.json</i> also works): drag and drop it anywhere on this page, or choose it from your computer:
+				<input type="file" id="dataset_file" accept=".csv,.json,text/csv,application/json">
 			</p>
 			<p id="dataset_status">No dataset loaded yet.</p>
 		</div>
@@ -93,7 +93,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="tempoMin"></td>
 					<td><output id="tempoMinValue" class="slider-value">&ndash;</output></td>
-					<td>max</td>
+					<td style="padding-left:3em">max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="tempoMax"></td>
 					<td><output id="tempoMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
@@ -103,7 +103,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="danceMin"></td>
 					<td><output id="danceMinValue" class="slider-value">&ndash;</output></td>
-					<td>max</td>
+					<td style="padding-left:3em">max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="danceMax"></td>
 					<td><output id="danceMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
@@ -113,7 +113,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="energyMin"></td>
 						<td><output id="energyMinValue" class="slider-value">&ndash;</output></td>
-					<td>max</td>
+					<td style="padding-left:3em">max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="energyMax"></td>
 						<td><output id="energyMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
@@ -123,7 +123,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="valenceMin"></td>
 						<td><output id="valenceMinValue" class="slider-value">&ndash;</output></td>
-					<td>max</td>
+					<td style="padding-left:3em">max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="valenceMax"> </td>
 						<td><output id="valenceMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
