@@ -9,7 +9,7 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Sigmar&family=Source+Code+Pro:wght@300&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="style/main.css?v=20261221b">
+	<link rel="stylesheet" href="style/main.css?v=20261221f">
 	<style>
 		/* dataset loader */
 		#dataset_status.error { color: #c0392b; }
@@ -28,19 +28,19 @@
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/addons/p5.sound.min.js" integrity="sha512-WzkwpdWEMAY/W8WvP9KS2/VI6zkgejR4/KTxTl4qHx0utqeyVE0JY+S1DlMuxDChC7x0oXtk/ESji6a0lP/Tdg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <!--
-	<script src="libs/p5.min.js?v=20261221b"></script>
-	<script src="libs/p5.sound.min.js?v=20261221b"></script>
+	<script src="libs/p5.min.js?v=20261221f"></script>
+	<script src="libs/p5.sound.min.js?v=20261221f"></script>
 -->
 
 	<!-- ?v=... forces the browser to reload a script after it has been changed: change the number when you edit a .js file -->
-	<script src="savedSong.js?v=20261221b"></script>
-	<script src="filterBox.js?v=20261221b"></script>
-	<!-- <script src="infoBox.js?v=20261221b"></script> -->
-	<script src="loadingBar.js?v=20261221b"></script>
-	<script src="axis.js?v=20261221b"></script>
-	<script src="particle.js?v=20261221b"></script>
-	<script src="datasetLoader.js?v=20261221b"></script>
-	<script src="main.js?v=20261221b"></script>
+	<script src="savedSong.js?v=20261221f"></script>
+	<script src="filterBox.js?v=20261221f"></script>
+	<!-- <script src="infoBox.js?v=20261221f"></script> -->
+	<script src="loadingBar.js?v=20261221f"></script>
+	<script src="axis.js?v=20261221f"></script>
+	<script src="particle.js?v=20261221f"></script>
+	<script src="datasetLoader.js?v=20261221f"></script>
+	<script src="main.js?v=20261221f"></script>
 
 </head>
 
@@ -68,7 +68,7 @@
 			<p id="dataset_status">No dataset loaded yet.</p>
 		</div>
 
-		<p>You are exploring a database of <b id="num_songs">0</b> songs but <b id="num_failed_previews">0</b> of them (<i id="num_failed_previews_percentage">0</i>%) don't have a valid <i>.mp3</i> preview (coloured in black).</p>
+		<p>You are exploring a database of <b id="num_songs">0</b> songs. Audio previews are looked up on Deezer when you move the mouse over a song, so some songs may turn out to have none: <b id="num_failed_previews">0</b> found so far (coloured in black).</p>
 
 
 <!--
@@ -131,6 +131,10 @@
 			</table>
 
 			<p>Or you can also search for specific artist / track / (album - TBD): <input type="text" placeholder="Brian Eno..." id="searchBar"></p>
+
+			<p>Or by genre (start typing, suggestions will appear): <input type="text" list="genre_list" placeholder="ambient..." id="genreBar" autocomplete="off">
+				<datalist id="genre_list"></datalist>
+				<span id="search_match_count"></span></p>
 
 		</div>
 

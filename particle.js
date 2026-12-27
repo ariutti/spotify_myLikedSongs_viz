@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["particle.js"] = "20261221b";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["particle.js"] = "20261221f";
 // PREVIEW LOOKUP (Deezer, via ISRC) /////////////////////////////////////////
 // Gli URL di preview di Deezer scadono, quindi li chiediamo al momento del
 // mouse over. Si usa JSONP (tag <script>) perche' l'API di Deezer non invia
@@ -77,12 +77,14 @@ class Particle {
   )
   {
     this.id = _id;
+    this.missingData = isMissingAudioFeatures( _data ); // see datasetLoader.js
     // data point stuff
     this.data = _data;
 
     // audio stuff
     this.song;
     this.loadingPreview = false;
+    this.noPreview = false; // Deezer has no preview for this track
     this.isInside = false;
 
     // graphics stuff
@@ -176,8 +178,15 @@ class Particle {
         fill( interColor );
       }
 
-      if( !this.hasPreviewSource() ) {
+      if( !this.hasPreviewSource() || this.noPreview ) {
         fill(0);
+      }
+
+      // no audio analysis available: neutral grey
+      if( this.missingData && !this.saved ) {
+        fill(215);
+        stroke(110);
+        strokeWeight( this.isInside ? 4 : 1.5 );
       }
 
 
@@ -209,7 +218,8 @@ class Particle {
 
   showText( _infoBoxElement ) {
     if( this.isInside && this.visible) {
-      let text = this.data.name + "</br>" + this.data.artist.join(', ') + "</br>" + this.data.tempo;
+      let text = this.data.name + "</br>" + this.data.artist.join(', ') + "</br>"
+                 + ( this.missingData ? "audio features not available" : this.data.tempo );
       _infoBoxElement.innerHTML = text;
       _infoBoxElement.setAttribute("style", "display:block");
     }
@@ -243,6 +253,11 @@ class Particle {
       // if Deezer has nothing, fall back to a preview_url saved in the JSON (if any)
       return fetchPreviewUrl( this.data.isrc ).then( url => {
         url = url || this.data.preview_url || null;
+        // black only if Deezer really answered "not found" (not on network errors)
+        if( !url && previewCache[this.data.isrc] === null && !this.noPreview ) {
+          this.noPreview = true;
+          registerNoPreview();
+        }
         if( url ) {
           setPreviewStatus( "", false );
         } else {
@@ -335,6 +350,7 @@ class Particle {
   getPreviewUrl() { return this.data.preview_url; }
   getName() { return this.data.name; }
   getArtist() { return this.data.artist; }
+  getGenres() { return Array.isArray( this.data.genres ) ? this.data.genres : []; }
   //getAlbum() {}
 
   getValence() { return this.data.valence; }

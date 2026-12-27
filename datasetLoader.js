@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["datasetLoader.js"] = "20261221b";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["datasetLoader.js"] = "20261221f";
 // DATASET LOADER //////////////////////////////////////////////////////////////
 // Lets the user load a dataset (Exportify CSV, or JSON) by
 // + choosing it from the file system (<input type="file" id="dataset_file">);
@@ -19,7 +19,7 @@ const MIN_SONGS = 2; // the axes need a non-zero data range to work
 // Change SCRIPT_BUILD here AND in the first line of every script below (and the
 // ?v= number in index.html) whenever you edit them: the page then tells you if
 // the browser is still running an old copy of one of them.
-const SCRIPT_BUILD = "20261221b";
+const SCRIPT_BUILD = "20261221f";
 const EXPECTED_SCRIPT_VERSIONS = {
   "main.js": SCRIPT_BUILD,
   "filterBox.js": SCRIPT_BUILD,
@@ -27,6 +27,14 @@ const EXPECTED_SCRIPT_VERSIONS = {
   "savedSong.js": SCRIPT_BUILD,
   "datasetLoader.js": SCRIPT_BUILD
 };
+
+// MISSING DATA ////////////////////////////////////////////////////////////////
+// Spotify could not analyse some tracks (very quiet / ambient ones, typically):
+// they come with tempo = 0, time signature = 0 and unreliable features. Those
+// tracks are kept, but they do not take part in the axes and in the filters.
+function isMissingAudioFeatures( _song ) {
+  return _song.tempo <= 0 || _song.time_signature === 0;
+}
 
 // STATUS MESSAGE //////////////////////////////////////////////////////////////
 // set at startup if some scripts are old: it stays visible next to every
@@ -185,6 +193,11 @@ function parseSongs( _text ) {
   const seen = new Set();
   let invalid = 0;
   let duplicates = 0;
+  // the same recording can be in the file more than once (liked twice, or
+  // present on an album and on a compilation): it has the same ISRC but a
+  // different track id. Only one copy is kept: the one liked first.
+  const byIsrc = new Map(); // isrc -> position in "songs"
+  let sameRecording = 0;
 
   for( const item of list ) {
     const song = normalizeSong( item );
@@ -192,6 +205,18 @@ function parseSongs( _text ) {
     // particles use the track id to recognise themselves: it must be unique
     if( seen.has( song.id ) ) { duplicates++; continue; }
     seen.add( song.id );
+
+    if( song.isrc ) {
+      if( byIsrc.has( song.isrc ) ) {
+        sameRecording++;
+        const pos = byIsrc.get( song.isrc );
+        if( song.added_at && songs[pos].added_at && song.added_at < songs[pos].added_at ) {
+          songs[pos] = song;
+        }
+        continue;
+      }
+      byIsrc.set( song.isrc, songs.length );
+    }
     songs.push( song );
   }
 
@@ -199,7 +224,7 @@ function parseSongs( _text ) {
     return { error: "found " + songs.length + " usable track(s), at least " + MIN_SONGS
                     + " are needed (each track needs id, tempo, danceability, energy and valence)." };
   }
-  return { songs: songs, invalid: invalid, duplicates: duplicates };
+  return { songs: songs, invalid: invalid, duplicates: duplicates, sameRecording: sameRecording };
 }
 
 // LOADING /////////////////////////////////////////////////////////////////////
@@ -224,6 +249,9 @@ function loadDatasetFromText( _text, _label ) {
   const notes = [];
   if( result.invalid )    notes.push( result.invalid + " skipped because incomplete" );
   if( result.duplicates ) notes.push( result.duplicates + " skipped because duplicated" );
+  if( result.sameRecording ) notes.push( result.sameRecording + " repeated recordings (same ISRC) merged" );
+  const missing = result.songs.filter( isMissingAudioFeatures ).length;
+  if( missing )           notes.push( missing + " without audio analysis, shown apart on the right" );
   if( notes.length ) message += " (" + notes.join(", ") + ")";
   setDatasetStatus( message + ".", false );
   return true;

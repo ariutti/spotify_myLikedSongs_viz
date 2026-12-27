@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["filterBox.js"] = "20261221b";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["filterBox.js"] = "20261221f";
 class FilterBox {
 
 	constructor(_x, _y, _w, _h,
@@ -51,6 +51,10 @@ class FilterBox {
 		};
 
 
+
+		// genre box (same idea: "oninput" so a new FilterBox does not stack listeners)
+		this.genreBar = document.getElementById("genreBar");
+		this.genreBar.oninput = (event) => { searchByGenre( event.target.value ); };
 
 		//this.valenceSliderMin.ionRangeSlider = function() {
 		//	print(	this.value );

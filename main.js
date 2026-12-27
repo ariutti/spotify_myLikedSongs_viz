@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["main.js"] = "20261221b";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["main.js"] = "20261221f";
 // for debugging purposes
 let NUM_PARTICLE_TO_BE_CONSIDERED = 300;
 //let PARTICLE_SUBSET;
@@ -20,6 +20,9 @@ let particles = [];
 //let TMP_SONG_LOADED = false;
 let LOAD_LOCAL_MP3 = false;
 let NUM_VALID_PREVIEWS = 0;
+let NUM_MISSING_DATA = 0; // tracks without audio analysis
+let NUM_NO_PREVIEW = 0;   // tracks for which Deezer has no preview (found while hovering)
+const MISSING_DATA_RADIUS = 5;
 //let ALL_SONGS_LOADED = true;
 let axis = [];
 
@@ -138,6 +141,8 @@ function loadDataset( songList ) {
   particles = [];
   axis = [];
   NUM_VALID_PREVIEWS = 0;
+  NUM_MISSING_DATA = 0;
+  NUM_NO_PREVIEW = 0;
   EVERYTHING_ON_ITS_RIGHT_PLACE = false;
 
   print( "There are ", songList.length, " songs inside the database");
@@ -154,7 +159,11 @@ function loadDataset( songList ) {
   let min_z =  Infinity;
   let max_z = -Infinity;
 
+  let validCount = 0;
   for(let i=0; i<songList.length;i++) {
+    // tracks without audio analysis must not stretch the axes
+    if( isMissingAudioFeatures( songList[i] ) ) continue;
+    validCount++;
     let tempo = songList[i]["tempo"];
     let danceability = songList[i]["danceability"];
     let energy = songList[i]["energy"];
@@ -174,6 +183,10 @@ function loadDataset( songList ) {
     if( valence < min_z ) min_z = valence;
   }
 
+  if( validCount < 2 ) {
+    throw new Error("fewer than 2 tracks with a valid audio analysis");
+  }
+
   axis.push( new Axis("x_tempo", min_x, max_x, 30.0, width*0.8) );
   axis.push( new Axis("y_dance", min_y, max_y, 30.0, height*0.8) );
   axis.push( new Axis("w_energy", min_w, max_w, 2, 10) );
@@ -190,10 +203,20 @@ function loadDataset( songList ) {
     let valence = songList[i]["valence"];
 
     // now let's do some scaling and mapping
-    let x = axis[0].getConverted( tempo );
-    let y = axis[1].getConverted( danceability );
-    let r = axis[2].getConverted( energy );
-    let c = axis[3].getConverted( valence );
+    let x, y, r, c;
+    if( isMissingAudioFeatures( songList[i] ) ) {
+      // "parking area" on the right of the graph, small grey dots
+      x = width*0.8 + 80 + random(-40, 40);
+      y = 30 + random( height*0.8 );
+      r = MISSING_DATA_RADIUS;
+      c = 0;
+      NUM_MISSING_DATA++;
+    } else {
+      x = axis[0].getConverted( tempo );
+      y = axis[1].getConverted( danceability );
+      r = axis[2].getConverted( energy );
+      c = axis[3].getConverted( valence );
+    }
 
     particles.push( new Particle(id,
       x,y,r,c,
@@ -215,10 +238,7 @@ function loadDataset( songList ) {
 
   let e = select('#num_songs');
   e.elt.textContent = particles.length ;
-  e = select('#num_failed_previews');
-  e.elt.textContent = particles.length-NUM_VALID_PREVIEWS;
-  e = select('#num_failed_previews_percentage');
-  e.elt.textContent = Math.round( ((particles.length-NUM_VALID_PREVIEWS) * 100 ) / particles.length );
+  select('#num_failed_previews').elt.textContent = 0;
 
   particleLookingForPlace = particles.length;
   loadingBar = new LoadingBar(
@@ -229,10 +249,18 @@ function loadDataset( songList ) {
     particles.length
   );
 
+  fillGenreSuggestions();
+
   // FILTER BOX
   filterBox = new FilterBox( 20, 400, 100, 100, axis[0], axis[1], axis[2], axis[3]);
 
   DATASET_READY = true;
+}
+
+// called by a particle the first time Deezer says it has no preview for it
+function registerNoPreview() {
+  NUM_NO_PREVIEW++;
+  select('#num_failed_previews').elt.textContent = NUM_NO_PREVIEW;
 }
 
 // stop the audio of every particle
@@ -266,6 +294,9 @@ function resetFilterControls() {
   mins.forEach( id => { document.getElementById(id).value = 0; } );
   maxs.forEach( id => { document.getElementById(id).value = 100; } );
   document.getElementById("searchBar").value = "";
+  document.getElementById("genreBar").value = "";
+  SEARCH_TEXT = "";
+  SEARCH_GENRE = "";
 }
 
 // what we show in the canvas when there is no dataset
@@ -289,6 +320,18 @@ function drawEmptyState() {
 }
 
 
+// caption under the area where the tracks without audio analysis are collected
+function drawMissingDataLabel() {
+  if( NUM_MISSING_DATA === 0 ) return;
+  push();
+  noStroke();
+  fill(120);
+  textSize(12);
+  textAlign(CENTER, TOP);
+  text( "audio features\nnot available (" + NUM_MISSING_DATA + ")", width*0.8 + 80, height*0.8 + 50 );
+  pop();
+}
+
 // DRAW ////////////////////////////////////////////////////////////////////////
 function draw() {
 
@@ -299,12 +342,11 @@ function draw() {
     drawEmptyState();
     return;
   }
-  // draw axis
-  axis[0].displayHorizontal( 30.0, 1);
-  axis[1].displayVertical( 30.0, 1);
 
   computeSeparation();
   loadingBar.setCounter( particles.length- particleLookingForPlace );
+
+  drawMissingDataLabel();
 
   // while the particles are still looking for their place we only draw them
   // (no overlay on top), plus the loading bar in the lower part of the canvas
@@ -346,6 +388,7 @@ function draw() {
 // Filter functions ************************************************************
 function filterByValence( _min, _max) {
 	for(let i=0; i<particles.length; i++) {
+    if( particles[i].missingData ) continue; // no data: never filtered out
     let value = particles[i].getValence();
 		if( value < _min || value > _max) {
 			particles[i].filteredByValence = true ;
@@ -355,6 +398,7 @@ function filterByValence( _min, _max) {
 
 function filterByEnergy( _min, _max) {
 	for(let i=0; i<particles.length; i++) {
+    if( particles[i].missingData ) continue; // no data: never filtered out
     let value = particles[i].getEnergy();
 		if( value < _min || value > _max) {
 			particles[i].filteredByEnergy = true ;
@@ -364,6 +408,7 @@ function filterByEnergy( _min, _max) {
 
 function filterByDanceability( _min, _max) {
 	for(let i=0; i<particles.length; i++) {
+    if( particles[i].missingData ) continue; // no data: never filtered out
     let value = particles[i].getDanceability();
 		if( value < _min || value > _max) {
 			particles[i].filteredByDanceability = true ;
@@ -373,6 +418,7 @@ function filterByDanceability( _min, _max) {
 
 function filterByTempo( _min, _max) {
 	for(let i=0; i<particles.length; i++) {
+    if( particles[i].missingData ) continue; // no data: never filtered out
     let value = particles[i].getTempo();
 		if( value < _min || value > _max) {
 			particles[i].filteredByTempo = true ;
@@ -418,46 +464,69 @@ function resetFilteredByCenterClick() {
 }
 
 // SEARCH FUNCTIONS ************************************************************
+// Two search boxes: one for title / artist, one for genre. When both are filled
+// a song must match both. Matching songs get the green outline (foundInSearch).
+let SEARCH_TEXT = "";
+let SEARCH_GENRE = "";
+
 function resetSearch() {
-	for(let i=0; i<particles.length; i++) {
-		particles[i].foundInSearch = false;
-	}
+	SEARCH_TEXT = "";
+	applySearch();
 }
 
 function search( _string ) {
-	// first of all, reset previous searches
-	resetSearch();
+	SEARCH_TEXT = _string;
+	applySearch();
+}
 
-	let foundSomething = false;
-	let searchResults = [];
+function searchByGenre( _string ) {
+	SEARCH_GENRE = _string;
+	applySearch();
+}
+
+function applySearch() {
+	const text  = SEARCH_TEXT.trim().toLowerCase();
+	const genre = SEARCH_GENRE.trim().toLowerCase();
+	const active = text !== "" || genre !== "";
+	let found = 0;
 
 	for(let i=0; i<particles.length; i++) {
-		let name  = particles[i].getName();
-		let artist = particles[i].getArtist().join(', ');
-		//let album = particles[i].getAlbum();
-
-
-		let nameContains   = name.toLowerCase().search( _string.toLowerCase() );
-		let artistContains = artist.toLowerCase().search( _string.toLowerCase() );
-		//let albumContains  = album.toLowerCase().search( _string.toLowerCase() );
-
-		if( nameContains == -1 ){ nameContains = false; } else { nameContains = true; }
-		if( artistContains == -1 ){ artistContains = false; } else { artistContains = true; }
-		//if( albumContains == -1 ){ albumContains = false; } else { albumContains = true; }
-
-		if( nameContains || artistContains ) {
-			//print("FOUND!!!!")
-			//print( name )
-			//print( artist )
-			foundSomething = true;
-			searchResults.push( particles[i] );
+		let match = active;
+		if( match && text !== "" ) {
+			const name   = particles[i].getName().toLowerCase();
+			const artist = particles[i].getArtist().join(', ').toLowerCase();
+			match = name.includes( text ) || artist.includes( text );
 		}
-  }
+		// "rock" also finds "post-rock", "indie rock", ...
+		if( match && genre !== "" ) {
+			match = particles[i].getGenres().some( g => g.toLowerCase().includes( genre ) );
+		}
+		particles[i].foundInSearch = match;
+		if( match ) found++;
+	}
 
-	for(let i=0; i<searchResults.length; i++) {
-		searchResults[i].foundInSearch = true;
-		//print( searchResults[i].getName()  );
-		//print( searchResults[i].getArtist().join(', ')  );
+	const e = document.getElementById("search_match_count");
+	if( e ) e.textContent = active ? found + " song" + ( found === 1 ? "" : "s" ) + " found" : "";
+}
+
+// fills the suggestions of the genre box with the genres of the dataset,
+// the most frequent first
+function fillGenreSuggestions() {
+	const counts = {};
+	for(let i=0; i<particles.length; i++) {
+		for( const g of particles[i].getGenres() ) {
+			counts[g] = ( counts[g] || 0 ) + 1;
+		}
+	}
+	const genres = Object.keys( counts ).sort( ( a, b ) => counts[b] - counts[a] || a.localeCompare( b ) );
+
+	const list = document.getElementById("genre_list");
+	list.innerHTML = "";
+	for( const g of genres ) {
+		const option = document.createElement("option");
+		option.value = g;
+		option.label = g + " (" + counts[g] + ")";
+		list.appendChild( option );
 	}
 }
 
