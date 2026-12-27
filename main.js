@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["main.js"] = "20261221a";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["main.js"] = "20261221b";
 // for debugging purposes
 let NUM_PARTICLE_TO_BE_CONSIDERED = 300;
 //let PARTICLE_SUBSET;
@@ -105,7 +105,7 @@ function setup() {
 
   // a file may have been chosen / dropped while p5 was still starting up
   flushPendingDataset();
-  /*
+
   // try to load the default dataset (if any). If it is not there, or if the
   // user has already loaded a file in the meantime, nothing happens.
   if( DEFAULT_DATASET_URL ) {
@@ -118,7 +118,6 @@ function setup() {
       })
       .catch( () => print("no default dataset found: waiting for a CSV file") );
   }
-  */
 
 } // end of SETUP
 
@@ -503,10 +502,9 @@ function save_my_track_selection() {
 	// if we are here it means we clicked on the "save songs" button so
 	// 1. we have to collect all the saved songs data inside a JSON
 
-	for( let i=0; i < SAVED_SONGS_OBJECTS.length; i++) {
-		let songInfo = SAVED_SONGS_OBJECTS[i].particleRef.getSongInfo();
-		SAVED_SONGS_JSON.push( songInfo );
-	}
+	// the list is rebuilt from scratch at every export, so it contains exactly
+	// the songs currently selected: no duplicates and no removed songs
+	SAVED_SONGS_JSON = SAVED_SONGS_OBJECTS.map( saved => saved.particleRef.getSongInfo() );
 
 
 
@@ -526,6 +524,8 @@ function removeSavedSongFromTable( _event ) {
 	// traverse the saved songs list to find the corrisponding song to be removed
 	for( let i=0; i < SAVED_SONGS_OBJECTS.length; i++) {
 		if( SAVED_SONGS_OBJECTS[i].getId() == song_id) {
+			// the dot in the graph gets its original colour back
+			SAVED_SONGS_OBJECTS[i].particleRef.unsetSaved();
 			SAVED_SONGS_OBJECTS.splice(i, 1)
 			break;
 		}

@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["datasetLoader.js"] = "20261221a";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["datasetLoader.js"] = "20261221b";
 // DATASET LOADER //////////////////////////////////////////////////////////////
 // Lets the user load a dataset (Exportify CSV, or JSON) by
 // + choosing it from the file system (<input type="file" id="dataset_file">);
@@ -19,7 +19,7 @@ const MIN_SONGS = 2; // the axes need a non-zero data range to work
 // Change SCRIPT_BUILD here AND in the first line of every script below (and the
 // ?v= number in index.html) whenever you edit them: the page then tells you if
 // the browser is still running an old copy of one of them.
-const SCRIPT_BUILD = "20261221a";
+const SCRIPT_BUILD = "20261221b";
 const EXPECTED_SCRIPT_VERSIONS = {
   "main.js": SCRIPT_BUILD,
   "filterBox.js": SCRIPT_BUILD,

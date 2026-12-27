@@ -9,7 +9,7 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Sigmar&family=Source+Code+Pro:wght@300&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="style/main.css">
+	<link rel="stylesheet" href="style/main.css?v=20261221b">
 	<style>
 		/* dataset loader */
 		#dataset_status.error { color: #c0392b; }
@@ -28,19 +28,19 @@
 	<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.6.0/addons/p5.sound.min.js" integrity="sha512-WzkwpdWEMAY/W8WvP9KS2/VI6zkgejR4/KTxTl4qHx0utqeyVE0JY+S1DlMuxDChC7x0oXtk/ESji6a0lP/Tdg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <!--
-	<script src="libs/p5.min.js?v=20261221a"></script>
-	<script src="libs/p5.sound.min.js?v=20261221a"></script>
+	<script src="libs/p5.min.js?v=20261221b"></script>
+	<script src="libs/p5.sound.min.js?v=20261221b"></script>
 -->
 
 	<!-- ?v=... forces the browser to reload a script after it has been changed: change the number when you edit a .js file -->
-	<script src="savedSong.js?v=20261221a"></script>
-	<script src="filterBox.js?v=20261221a"></script>
-	<!-- <script src="infoBox.js?v=20261221a"></script> -->
-	<script src="loadingBar.js?v=20261221a"></script>
-	<script src="axis.js?v=20261221a"></script>
-	<script src="particle.js?v=20261221a"></script>
-	<script src="datasetLoader.js?v=20261221a"></script>
-	<script src="main.js?v=20261221a"></script>
+	<script src="savedSong.js?v=20261221b"></script>
+	<script src="filterBox.js?v=20261221b"></script>
+	<!-- <script src="infoBox.js?v=20261221b"></script> -->
+	<script src="loadingBar.js?v=20261221b"></script>
+	<script src="axis.js?v=20261221b"></script>
+	<script src="particle.js?v=20261221b"></script>
+	<script src="datasetLoader.js?v=20261221b"></script>
+	<script src="main.js?v=20261221b"></script>
 
 </head>
 
@@ -93,7 +93,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="tempoMin"></td>
 					<td><output id="tempoMinValue" class="slider-value">&ndash;</output></td>
-					<td style="padding-left:3em">max</td>
+					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="tempoMax"></td>
 					<td><output id="tempoMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
@@ -103,7 +103,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="danceMin"></td>
 					<td><output id="danceMinValue" class="slider-value">&ndash;</output></td>
-					<td style="padding-left:3em">max</td>
+					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="danceMax"></td>
 					<td><output id="danceMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
@@ -113,7 +113,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="energyMin"></td>
 						<td><output id="energyMinValue" class="slider-value">&ndash;</output></td>
-					<td style="padding-left:3em">max</td>
+					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="energyMax"></td>
 						<td><output id="energyMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>
@@ -123,7 +123,7 @@
 					<td>min</td>
 					<td><input type="range" min="0" max="100" value="0"   class="slider" id="valenceMin"></td>
 						<td><output id="valenceMinValue" class="slider-value">&ndash;</output></td>
-					<td style="padding-left:3em">max</td>
+					<td>max</td>
 					<td><input type="range" min="0" max="100" value="100" class="slider" id="valenceMax"> </td>
 						<td><output id="valenceMaxValue" class="slider-value">&ndash;</output></td>
 				</tr>

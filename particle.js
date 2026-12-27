@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["particle.js"] = "20261221a";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["particle.js"] = "20261221b";
 // PREVIEW LOOKUP (Deezer, via ISRC) /////////////////////////////////////////
 // Gli URL di preview di Deezer scadono, quindi li chiediamo al momento del
 // mouse over. Si usa JSONP (tag <script>) perche' l'API di Deezer non invia
@@ -311,6 +311,7 @@ class Particle {
   setVisible( _value ) { this.visible = _value; }
 
   setSaved() { this.saved = true; }
+  unsetSaved() { this.saved = false; }
 
   setFilteredByCenterClick() {
     this.filteredByCenterClick = true;

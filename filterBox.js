@@ -1,4 +1,4 @@
-window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["filterBox.js"] = "20261221a";
+window.SCRIPT_VERSIONS = window.SCRIPT_VERSIONS || {}; window.SCRIPT_VERSIONS["filterBox.js"] = "20261221b";
 class FilterBox {
 
 	constructor(_x, _y, _w, _h,
